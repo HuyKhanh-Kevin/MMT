@@ -1,6 +1,6 @@
 from common.JsonPayloadCodec import JsonPayloadCodec
 from common.MessageType import MessageType
-from common.payload.heartbeat import Heartbeat
+from common.payload.Heartbeat import Heartbeat
 from common.payload.user_list_request import UserListRequest
 
 

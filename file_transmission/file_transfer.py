@@ -28,8 +28,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from client.client_account import Client
 
-BUFFER_SIZE_FOR_EACH_FILE = 10 * ProtocolConstants.MAX_JSON_PAYLOAD_SIZE # Đơn vị Byte
-
 @dataclass
 class PendingChunk:
     chunk_index: int
@@ -57,7 +55,7 @@ class TransferSession:
     seq_num: int = 0
     pending_chunks: dict[tuple[int, int], PendingChunk] = field(default_factory=dict)
     chunk_buffer: list[bytes | None] = field(
-        default_factory=lambda: [None] * BUFFER_SIZE_FOR_EACH_FILE
+        default_factory=lambda: [None] * ProtocolConstants.BUFFER_SIZE_FOR_EACH_FILE
     )
     last_byte_read: int = 0
     last_byte_received: int = 0
@@ -129,7 +127,7 @@ class FileTransfer:
                                 self.active_transfer[response.file_id] = TransferSession(response.file_id, header.getSenderID(), (connection.getpeername()[0], response.sender_udp_port), file_io, response.file_size, response.total_chunks, response.checksum)
 
                                 try:
-                                    buffer_size = BUFFER_SIZE_FOR_EACH_FILE 
+                                    buffer_size = ProtocolConstants.BUFFER_SIZE_FOR_EACH_FILE 
                                     file_acp = self.create_file_accept_packet(header.getSenderID(), response.file_id, buffer_size)
                                     PacketIO.writePacket(connection, file_acp)
                                 except Exception:
@@ -263,7 +261,7 @@ class FileTransfer:
                         continue
 
                     slot_size = ProtocolConstants.MAX_JSON_PAYLOAD_SIZE
-                    buf_size = BUFFER_SIZE_FOR_EACH_FILE
+                    buf_size = ProtocolConstants.BUFFER_SIZE_FOR_EACH_FILE
                     received_byte = header.getSequenceNumber() * slot_size
                     new_last_byte_received = received_byte + len(payload)
 
@@ -298,12 +296,16 @@ class FileTransfer:
                         session.total_file_chunk_read += 1
 
                     buffered_bytes = sum(1 for b in session.chunk_buffer if b is not None)
-                    # print(f"[UDP receiver] {header.senderID} buffered bytes: {buffered_bytes}/{buf_size}")
+                    print(f"[UDP receiver] {header.senderID} buffered bytes: {buffered_bytes}/{buf_size}")
 
                     ack = self.create_ack_packet(header.getSenderID(), header.getStreamID(), header.getSequenceNumber(), buf_size - (session.last_byte_received - session.last_byte_read))
                     UdpPacketIO.sendPacket(self.connection.file_udp_socket, source, ack)
 
                     if session.total_file_chunk_read >= session.total_chunk:
+                        if not session.file_io.verify_checksum(session.checksum):
+                            raise RuntimeError("Checksum Error")
+                        else:
+                            print("Check sum correct")
                         session.file_io.close_destination()
                         file_done = self.create_file_done_packet(header.getSenderID(), session.file_id)
                         PacketIO.writePacket(self.connection.peer_tcp_connections[source[0]], file_done)

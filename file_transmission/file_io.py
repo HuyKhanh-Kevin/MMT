@@ -100,3 +100,12 @@ class FileIO:
             if self.destination is not None:
                 self.destination.close()
                 self.destination = None
+    
+    def delete_destination(self) -> None:
+        with self.lock:
+            if self.destination is not None:
+                path = self.destination.name
+                if not self.destination.closed:
+                    self.destination.close()
+                if os.path.exists(path):
+                    os.remove(path)

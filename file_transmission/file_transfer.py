@@ -303,6 +303,9 @@ class FileTransfer:
 
                     if session.total_file_chunk_read >= session.total_chunk:
                         if not session.file_io.verify_checksum(session.checksum):
+                            session.file_io.delete_destination()                            
+                            file_error = self.create_file_error_packet(header.getSenderID(), session.file_id, 3004, "File write failed")
+                            PacketIO.writePacket(self.connection.peer_tcp_connections[source[0]], file_error)
                             raise RuntimeError("Checksum Error")
                         else:
                             print("Check sum correct")

@@ -29,10 +29,10 @@ python server/tcp_server.py --host 127.0.0.1 --port 8080 --udp-port 5000
 ```
 
 Arguments:
-`--host`: Host address to bind (default: `0.0.0.0`)
-`--port` / `--tcp-port`: TCP port for client connections (default: `8080`)
-`--udp-port`: UDP port for presence and user list (default: `5000`)
-`--accounts`: Path to the account storage JSON file (default: `data/python_accounts.json`)
+- `--host`: Host address to bind (default: `0.0.0.0`)
+- `--port` / `--tcp-port`: TCP port for client connections (default: `8080`)
+- `--udp-port`: UDP port for presence and user list (default: `5000`)
+- `--accounts`: Path to the account storage JSON file (default: `data/python_accounts.json`)
 
 ### 2. Start the Clients
 

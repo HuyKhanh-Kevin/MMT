@@ -91,7 +91,7 @@ class TestFileControlPayloads(unittest.TestCase):
         self.assertEqual("Storage quota exceeded", reject.error_message)
 
     def test_file_done_valid(self):
-        """FileDone holds the completed transfer file_id."""
+
         done = FileDone(file_id=self.file_id)
         self.assertEqual(self.file_id, done.get_file_id())
 

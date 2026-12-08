@@ -19,10 +19,15 @@ class MessageType:
     PRESENCE_UPDATE = 18
     LOGOUT_REQUEST = 19
     LOGOUT_RESPONSE = 20
+    RUDP_SYN = 21
+    RUDP_SYN_ACK = 22
+    RUDP_ACK = 23
+    RUDP_DATA = 24
+    RUDP_FIN = 25
 
     @staticmethod
     def isValidMessage(type):
-        if 1 <= type <= 20:
+        if 1 <= type <= 25:
             return True
         else:
             return False

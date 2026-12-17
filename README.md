@@ -63,10 +63,14 @@ After logging in, the main menu provides:
 
 To send a file to a different client:
 
-1. Choose `4` (Send file) and enter:
-   - Receiver ID: Receiver's `ID`
+1. Choose `1` (Online users list) to check the receiver's `ID`.
+2. Choose `4` (Send file) and enter:
+   - Receiver ID: Receiver's `ID` (peer IP, TCP port, and UDP port are resolved automatically)
    - File path: Full path to the file you want to send
-   - Peer IP: Receiver's `IP` (e.g., `127.0.0.1`)
-   - Peer TCP port: Receiver's `TCP port`
-   - Peer UDP port: Receiver's `UDP port`
-2. The received file is saved in the receiver's `Downloads` folder.
+3. The received file is saved in the receiver's `Downloads` folder.
+
+## Running Tests
+
+```bash
+python -m unittest discover -s tests -p "test_*.py" -v
+```

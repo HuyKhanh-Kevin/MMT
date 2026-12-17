@@ -3,7 +3,7 @@ import time
 import uuid
 
 from common.JsonPayloadCodec import JsonPayloadCodec
-from common.payload.user_list_response import UserListResponse
+from common.payload.UserListResponse import UserListResponse
 from server.account_exception import AccountException
 
 

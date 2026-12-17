@@ -1,16 +1,17 @@
 import hashlib
 import os
 import threading
-
 from pathlib import Path
 
 from common.ProtocolConstants import ProtocolConstants
+
 
 class FileIO:
     def __init__(self):
         self.file_name = None
         self.file_size = None
         self.file_checksum = None
+        self.destination_path: Path | None = None
 
         self.source = None
         self.destination = None
@@ -22,7 +23,7 @@ class FileIO:
                 raise RuntimeError("File is already open")
 
             path = Path(file_path)
-            source = open(file_path, 'rb')
+            source = open(path, "rb")
 
             file_name = path.name
             try:
@@ -64,12 +65,24 @@ class FileIO:
                 self.source.close()
                 self.source = None
 
-    def open_destination(self, file_path: str | Path) -> None:
+    def open_destination(self, file_path: str | Path) -> Path:
         with self.lock:
             if self.destination is not None:
                 raise RuntimeError("File is already open")
 
-            self.destination = open(file_path, 'x+b')
+            target = Path(file_path)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            stem, suffix = target.stem, target.suffix
+
+            for attempt in range(1000):
+                candidate = target if attempt == 0 else target.with_name(f"{stem} ({attempt}){suffix}")
+                try:
+                    self.destination = open(candidate, "x+b")
+                    self.destination_path = candidate
+                    return candidate
+                except FileExistsError:
+                    continue
+            raise OSError("Could not allocate unique destination filename")
 
     def verify_checksum(self, checksum: str) -> bool:
         with self.lock:
@@ -100,12 +113,13 @@ class FileIO:
             if self.destination is not None:
                 self.destination.close()
                 self.destination = None
-    
+
     def delete_destination(self) -> None:
         with self.lock:
             if self.destination is not None:
                 path = self.destination.name
                 if not self.destination.closed:
                     self.destination.close()
+                self.destination = None
                 if os.path.exists(path):
                     os.remove(path)

@@ -5,8 +5,8 @@ import secrets
 import threading
 import time
 
-from common.payload.presence_update import PresenceUpdate
-from common.payload.user_info import UserInfo
+from common.payload.PresenceUpdate import PresenceUpdate
+from common.payload.UserInfo import UserInfo
 from server.account_exception import AccountException
 from server.account_store import Account
 
@@ -196,6 +196,28 @@ class SessionRegistry:
                 if session.account.user_id == user_id and not self._expired(session):
                     return session.peer()
             return None
+
+    def user_id_for_connection(self, connection) -> int | None:
+        with self._lock:
+            for session in self._sessions.values():
+                if session.connection == connection and not self._expired(session):
+                    return session.account.user_id
+            return None
+
+    def connection_for_user(self, user_id: int):
+        with self._lock:
+            for session in self._sessions.values():
+                if session.account.user_id == user_id and not self._expired(session):
+                    return session.connection
+            return None
+
+    def online_connections(self, exclude_user_id: int | None = None) -> tuple:
+        with self._lock:
+            return tuple(
+                session.connection
+                for session in self._sessions.values()
+                if not self._expired(session) and session.account.user_id != exclude_user_id
+            )
 
     def active_tokens(self) -> frozenset[str]:
         with self._lock:

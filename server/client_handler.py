@@ -1,77 +1,36 @@
-from common.PacketIO import PacketIO
-from common.MessageType import MessageType
 from common.JsonPayloadCodec import JsonPayloadCodec
-from common.payload.LoginResponse import LoginResponse
+from common.MessageType import MessageType
+from common.payload.ChatMessage import ChatMessage
+
 
 class ClientHandler:
-    def __init__(self, session, session_manager, account_handler, sessions, connection):
-        self.session = session
-        self.session_manager = session_manager
+    def __init__(self, account_handler, sessions, send_to_connection):
         self.account_handler = account_handler
         self.sessions = sessions
-        self.connection = connection
+        self._send = send_to_connection
 
-    def handle_packet(self, packet):
-        if packet.header.messageType == MessageType.CHAT_MESSAGE:
-            if (not self.sessions.has_session(self.connection)
-                    or packet.header.senderID != self.session.user_id):
-                return self.account_handler.error(packet, 1004, "UNAUTHENTICATED")
-            self.relay_chat_message(packet)
+    def handle_packet(self, connection, source_ip, packet):
+        if packet.header.messageType != MessageType.CHAT_MESSAGE:
+            return self.account_handler.handle_tcp(connection, source_ip, packet)
+
+        sender_id = self.sessions.user_id_for_connection(connection)
+        if sender_id is None or packet.header.senderID != sender_id:
+            return self.account_handler.error(packet, 1004, "UNAUTHENTICATED")
+
+        # Validate chat payload before relaying so bad JSON cannot disconnect recipients
+        try:
+            JsonPayloadCodec.decode(packet.payload, ChatMessage)
+        except (ValueError, TypeError, UnicodeError, RecursionError):
+            return self.account_handler.error(packet, 1003, "INVALID_PAYLOAD")
+
+        receiver_id = packet.header.receiverID
+        if receiver_id == 0:
+            for target_conn in self.sessions.online_connections(exclude_user_id=sender_id):
+                self._send(target_conn, packet)
             return None
-        return self.dispatch_to_dong_handlers(packet)
 
-    def handle(self):
-        sock = self.session.sock
-        try:
-            while True:
-                # Đọc packet sử dụng PacketIO của Khánh
-                packet = PacketIO.readPacket(sock)
-                if packet is None:
-                    break
-
-                response = self.handle_packet(packet)
-                if response is not None:
-                    self.session.send_packet(response)
-
-        except (ConnectionResetError, BrokenPipeError, EOFError, OSError):
-            print(f"[SERVER] Client {self.session.addr} ngắt kết nối an toàn.")
-        except Exception as e:
-            print(f"[SERVER] Lỗi xử lý Client: {e}")
-        finally:
-            self.sessions.disconnect(self.connection)
-            self.session_manager.remove_session(self.session)
-            try:
-                sock.close()
-            except Exception:
-                pass
-
-    def relay_chat_message(self, packet):
-        receiver_id = packet.getHeader().getReceiverID()
-
-        try:
-            if receiver_id == 0:
-                # Chat Broadcast
-                for target in self.session_manager.get_all_sessions():
-                    if target.user_id != self.session.user_id:
-                        target.send_packet(packet)
-            else:
-                # Chat Private
-                target = self.session_manager.get_session(receiver_id)
-                if target:
-                    target.send_packet(packet)
-                else:
-                    print(f"[SERVER] User {receiver_id} đang offline.")
-        except Exception as e:
-            print(f"[SERVER] Lỗi chuyển tiếp chat: {e}")
-
-    def dispatch_to_dong_handlers(self, packet):
-        response = self.account_handler.handle_tcp(
-            self.connection, self.session.addr[0], packet)
-        if response.header.messageType == MessageType.LOGIN_RESPONSE:
-            result = JsonPayloadCodec.decode(response.payload, LoginResponse)
-            if result.status == "success":
-                self.session_manager.register_user(result.user_id, self.session)
-        if not self.sessions.has_session(self.connection):
-            self.session_manager.remove_session(self.session)
-            self.session.user_id = 0
-        return response
+        target_conn = self.sessions.connection_for_user(receiver_id)
+        if target_conn is None:
+            return self.account_handler.error(packet, 2001, "RECIPIENT_OFFLINE")
+        self._send(target_conn, packet)
+        return None

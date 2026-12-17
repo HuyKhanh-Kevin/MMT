@@ -16,7 +16,6 @@ class PacketHeader:
     receiverID: int
 
     SIZE: ClassVar[int] = 24
-
     FORMAT: ClassVar[str] = "!BBHIIIII"
 
     def __post_init__(self):
@@ -34,74 +33,6 @@ class PacketHeader:
         for name, (value, bits) in fields.items():
             if type(value) is not int or not 0 <= value < (1 << bits):
                 raise ValueError(f"Invalid {name}: {value}")
-
-    def toBytes(self) -> bytes:
-        return struct.pack(
-            self.FORMAT,
-            self.version,
-            self.messageType,
-            self.flags,
-            self.streamID,
-            self.sequenceNumber,
-            self.senderID,
-            self.receiverID,
-            self.payloadLength
-        )
-
-    @classmethod
-    def fromBytes(cls, data: bytes):
-        if len(data) < cls.SIZE:
-            raise ValueError(
-                f"Data too short: {len(data)} bytes"
-            )
-
-        (
-            version,
-            messageType,
-            flags,
-            streamID,
-            sequenceNumber,
-            senderID,
-            receiverID,
-            payloadLength
-        ) = struct.unpack(
-            cls.FORMAT, data[:cls.SIZE]
-        )
-
-        return cls(
-            version,
-            messageType,
-            flags,
-            streamID,
-            sequenceNumber,
-            payloadLength,
-            senderID,
-            receiverID
-        )
-
-    def getVersion(self):
-        return self.version
-
-    def getMessageType(self):
-        return self.messageType
-
-    def getFlags(self):
-        return self.flags
-
-    def getStreamID(self):
-        return self.streamID
-
-    def getSequenceNumber(self):
-        return self.sequenceNumber
-
-    def getPayloadLength(self):
-        return self.payloadLength
-
-    def getSenderID(self):
-        return self.senderID
-
-    def getReceiverID(self):
-        return self.receiverID
 
     def __str__(self):
         return (

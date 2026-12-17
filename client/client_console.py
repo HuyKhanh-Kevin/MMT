@@ -1,6 +1,8 @@
-from client.client_account import Client
+from client.AccountClient import AccountRequestError
+from client.Client import Client
 from client.client_listener import Listener
 from common.payload.UserInfo import UserInfo
+
 
 class Console(Listener):
     def __init__(self, client: Client):
@@ -8,7 +10,7 @@ class Console(Listener):
 
     def display_menu(self):
         print("Choose one of the options")
-        if not self.client.get_authenticated():
+        if not self.client.authenticated:
             print("1. Signup")
             print("2. Login")
             print("3. Exit")
@@ -20,50 +22,63 @@ class Console(Listener):
             print("5. Logout")
 
     def start_sending(self):
-        while self.client.get_running():
+        while self.client.running:
             self.display_menu()
-            command = input("Choose one of the options: ")
-            if not self.client.get_running(): break
-            if self.client.get_authenticated():
-                if command == "1":
-                    self.client.request_user_list()
-                elif command == "2":
-                    receiver = int(input("Enter receiver ID: "))
-                    message = input("Enter message: ")
-                    packet = self.client.create_private_message_packet(receiver, message)
-                    self.client.send_tcp_packet(packet)
-                elif command == "3":
-                    message = input("Enter message: ")
-                    packet = self.client.create_global_message_packet(message)
-                    self.client.send_tcp_packet(packet)
-                elif command == "4":
-                    receiver = int(input("Enter receiver ID: "))
-                    file_path = input("Enter file path: ")
-                    peer_ip = input("Enter peer IP: ")
-                    peer_tcp_port = int(input("Enter peer TCP port: "))
-                    peer_udp_port = int(input("Enter peer UDP port: "))
-                    file_id_and_packet = self.client.file_transfer.create_file_request_packet(receiver, file_path, peer_ip, peer_udp_port)
-                    self.client.file_transfer.peer_tcp_sending(peer_ip, peer_tcp_port, file_id_and_packet[1])
-                elif command == "5":
-                    packet = self.client.create_logout_packet()
-                    self.client.send_tcp_packet(packet)
-            else:
-                if command == "1":
-                    username = input("Enter username: ")
-                    password = input("Enter password: ")
-                    packet = self.client.create_signup_packet(username, password)
-                    self.client.send_tcp_packet(packet)
-                elif command == "2":
-                    username = input("Enter username: ")
-                    password = input("Enter password: ")
-                    packet = self.client.create_login_packet(username, password)
-                    self.client.send_tcp_packet(packet)
-                elif command == "3":
-                    self.client.exit_program()
+            command = input("Choose one of the options: ").strip()
+            if not self.client.running:
+                break
+            try:
+                if self.client.authenticated:
+                    if command == "1":
+                        self.client.request_user_list()
+                    elif command == "2":
+                        receiver = int(input("Enter receiver ID: ").strip())
+                        message = input("Enter message: ")
+                        self.client.send_private_chat(receiver, message)
+                    elif command == "3":
+                        message = input("Enter message: ")
+                        self.client.send_global_chat(message)
+                    elif command == "4":
+                        receiver = int(input("Enter receiver ID: ").strip())
+                        file_path = input("Enter file path: ").strip().strip('"')
+                        endpoint = self.client.peer_endpoint(receiver)
+                        peer_ip, peer_tcp_port = endpoint.tcp
+                        _, peer_udp_port = endpoint.file_udp
+                        file_id, packet = self.client.file_transfer.create_file_request_packet(
+                            receiver, file_path, peer_ip, peer_udp_port
+                        )
+                        print(f"Sending file (ID: {file_id}) to {endpoint.username} ({peer_ip}:{peer_tcp_port})...")
+                        self.client.file_transfer.peer_tcp_sending(peer_ip, peer_tcp_port, packet)
+                    elif command == "5":
+                        self.client.logout()
+                    else:
+                        print("Invalid option")
+                else:
+                    if command == "1":
+                        username = input("Enter username: ").strip()
+                        password = input("Enter password: ")
+                        self.client.signup(username, password)
+                    elif command == "2":
+                        username = input("Enter username: ").strip()
+                        password = input("Enter password: ")
+                        self.client.login(username, password)
+                    elif command == "3":
+                        self.client.exit_program()
+                    else:
+                        print("Invalid option")
+            except AccountRequestError as error:
+                self.display_error(error.code, error.reason)
+            except ValueError as error:
+                print(f"Invalid input: {error}")
+            except OSError as error:
+                print(f"Error: {error}")
 
     def display_user_list(self, users: list[UserInfo]) -> None:
         for user in users:
-            print(f"Id: {user.user_id} | Username: {user.username} | Status: {user.status} | Ip: {user.ip} | TCP port: {user.tcp_port} | UDP port: {user.file_udp_port}")
+            print(
+                f"Id: {user.user_id} | Username: {user.username} | Status: {user.status} "
+                f"| Ip: {user.ip} | TCP port: {user.tcp_port} | UDP port: {user.file_udp_port}"
+            )
 
     def display_message(self, sender_id, message) -> None:
         print(f"Id: {sender_id} | Message: {message}")
@@ -71,12 +86,14 @@ class Console(Listener):
     def display_signup_response(self, status, reason) -> None:
         if status == "success":
             print("Signup successful")
-        else: print(f"Signup failed with reason: {reason}")
+        else:
+            print(f"Signup failed with reason: {reason}")
 
     def display_login_response(self, status, reason) -> None:
         if status == "success":
             print("Login successful")
-        else: print(f"Login failed with reason: {reason}")
+        else:
+            print(f"Login failed with reason: {reason}")
 
     def display_logout_response(self, status) -> None:
         print(f"Logout {status}")

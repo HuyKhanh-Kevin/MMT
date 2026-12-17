@@ -1,7 +1,7 @@
 from common.JsonPayloadCodec import JsonPayloadCodec
 from common.MessageType import MessageType
 from common.payload.Heartbeat import Heartbeat
-from common.payload.user_list_request import UserListRequest
+from common.payload.UserListRequest import UserListRequest
 
 
 class TrackerRoutes:

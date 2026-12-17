@@ -8,15 +8,6 @@ from .MessageType import MessageType
 class PacketCodec:
 
     @staticmethod
-    def _get_field(header, *method_names):
-        for name in method_names:
-            method = getattr(header, name, None)
-            if callable(method):
-                return method()
-        raise AttributeError(f"Missing header getter: {method_names}")
-
-
-    @staticmethod
     def _validate_header(version, message_type, flags,
                          stream_id, sequence_number,
                          sender_id, receiver_id):
@@ -48,8 +39,8 @@ class PacketCodec:
         if packet is None:
             raise ValueError("Packet cannot be None")
 
-        header = packet.getHeader()
-        payload = packet.getPayload()
+        header = packet.header
+        payload = packet.payload
 
         if header is None or payload is None:
             raise ValueError("Header and payload cannot be None")
@@ -59,25 +50,14 @@ class PacketCodec:
 
         payload = bytes(payload)
 
-        version = header.getVersion()
-        message_type = header.getMessageType()
-
-        if isinstance(message_type, str):
-            message_type = int(message_type, 0)
-
-        flags = header.getFlags()
-
-        stream_id = PacketCodec._get_field(
-            header, "getStreamId", "getStreamID"
-        )
-        sequence_number = header.getSequenceNumber()
-        sender_id = PacketCodec._get_field(
-            header, "getSenderId", "getSenderID"
-        )
-        receiver_id = PacketCodec._get_field(
-            header, "getReceiverId", "getReceiverID"
-        )
-        payload_length = header.getPayloadLength()
+        version = header.version
+        message_type = header.messageType
+        flags = header.flags
+        stream_id = header.streamID
+        sequence_number = header.sequenceNumber
+        sender_id = header.senderID
+        receiver_id = header.receiverID
+        payload_length = header.payloadLength
 
         PacketCodec._validate_header(
             version, message_type, flags,

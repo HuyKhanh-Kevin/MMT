@@ -235,7 +235,7 @@ class AccountClient:
 
             while True:
                 request = ControlPackets.create(
-                    str(MessageType.USER_LIST_REQUEST),
+                    MessageType.USER_LIST_REQUEST,
                     self._next_sequence(),
                     current.user_id,
                     0,
@@ -321,7 +321,7 @@ class AccountClient:
         sender_id: int, body: object,
     ) -> Packet:
         request = ControlPackets.create(
-            str(message_type), self._next_sequence(), sender_id, 0, body
+            message_type, self._next_sequence(), sender_id, 0, body
         )
         reference = request.header.sequenceNumber
         replies = self._begin_request("tcp", reference)
@@ -521,7 +521,7 @@ class AccountClient:
             return
         try:
             request = ControlPackets.create(
-                str(MessageType.HEARTBEAT),
+                MessageType.HEARTBEAT,
                 self._next_sequence(),
                 current.user_id,
                 0,

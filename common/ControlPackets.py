@@ -9,18 +9,14 @@ class ControlPackets:
 
     @staticmethod
     def create(
-        type: str,
+        type: int | str,
         sequence: int,
         sender: int,
         receiver: int,
         value: object
     ) -> Packet:
-
-        # Serialize JSON payload into bytes
         payload = JsonPayloadCodec.encode(value)
-
-        # Equivalent to Java Integer.decode(type)
-        message_type = int(type, 0)
+        message_type = type if isinstance(type, int) else int(type, 0)
 
         header = PacketHeader(
             ProtocolConstants.PROTOCOL_VERSION,

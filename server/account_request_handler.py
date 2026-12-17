@@ -1,10 +1,9 @@
-from apps.routes.auth_routes import AuthRoutes
-from apps.routes.tracker_routes import TrackerRoutes
 from common.ControlPackets import ControlPackets
 from common.MessageType import MessageType
-from common.PacketCodec import PacketCodec
 from common.payload.ErrorPayload import ErrorPayload
 from server.account_exception import AccountException
+from server.auth_routes import AuthRoutes
+from server.tracker_routes import TrackerRoutes
 
 
 class AccountRequestHandler:
@@ -28,7 +27,7 @@ class AccountRequestHandler:
 
             response_type, receiver, body = result
             return ControlPackets.create(
-                str(response_type), request.header.sequenceNumber, 0, receiver, body
+                response_type, request.header.sequenceNumber, 0, receiver, body
             )
         except AccountException as error:
             return self.error(request, error.code, error.reason)
@@ -46,7 +45,7 @@ class AccountRequestHandler:
             elif message_type == MessageType.USER_LIST_REQUEST:
                 response_type, receiver, body = self.tracker.users(request, source)
                 return ControlPackets.create(
-                    str(response_type), request.header.sequenceNumber, 0, receiver, body
+                    response_type, request.header.sequenceNumber, 0, receiver, body
                 )
             else:
                 raise AccountException(1003, "UNSUPPORTED_MESSAGE")
@@ -56,7 +55,6 @@ class AccountRequestHandler:
             return self.error(request, 1003, "INVALID_PAYLOAD")
 
     def _check_header(self, request):
-        PacketCodec.encode(request)
         header = request.header
         if header.flags != 0 or header.streamID != 0:
             raise AccountException(1003, "INVALID_CONTROL_HEADER")
@@ -68,5 +66,5 @@ class AccountRequestHandler:
         header = request.header
         body = ErrorPayload(code, reason, header.streamID, header.sequenceNumber)
         return ControlPackets.create(
-            str(MessageType.ERROR), header.sequenceNumber, 0, header.senderID, body
+            MessageType.ERROR, header.sequenceNumber, 0, header.senderID, body
         )

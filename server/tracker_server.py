@@ -32,6 +32,7 @@ class TrackerServer:
         self._max_connections = max_connections
         self._next_connection = 0
         self._connections = {}
+        self._send_locks = {}
         self._workers = set()
         self._loops = []
         self._started = False
@@ -96,6 +97,7 @@ class TrackerServer:
                         peer.close()
                         return
                     self._connections[connection] = peer
+                    self._send_locks[connection] = threading.Lock()
                     thread = threading.Thread(target=self._control_loop,
                                               args=(connection, peer, source[0]),
                                               name="tracker-control", daemon=True)
@@ -104,6 +106,7 @@ class TrackerServer:
             except (OSError, RuntimeError):
                 with self._lock:
                     self._connections.pop(connection, None)
+                    self._send_locks.pop(connection, None)
                     self._workers.discard(thread)
                 peer.close()
 
@@ -131,13 +134,27 @@ class TrackerServer:
             self._publish_changes()
             with self._lock:
                 self._connections.pop(connection, None)
+                self._send_locks.pop(connection, None)
                 self._workers.discard(threading.current_thread())
 
     def _handle_tcp(self, connection, source_ip, request):
         return self.handler.handle_tcp(connection, source_ip, request)
 
+    def send_to_connection(self, connection, packet) -> bool:
+        with self._lock:
+            peer = self._connections.get(connection)
+            send_lock = self._send_locks.get(connection)
+        if peer is None or send_lock is None:
+            return False
+        try:
+            with send_lock:
+                PacketIO.writePacket(peer, packet)
+            return True
+        except OSError:
+            return False
+
     def _send_response(self, connection, peer, response):
-        PacketIO.writePacket(peer, response)
+        self.send_to_connection(connection, response)
 
     def _disconnect(self, connection):
         self.sessions.disconnect(connection)
@@ -176,7 +193,7 @@ class TrackerServer:
                 for peer in self.sessions.online_peers():
                     if peer.presence_endpoint is None or peer.username == update.username:
                         continue
-                    packet = ControlPackets.create(str(MessageType.PRESENCE_UPDATE),
+                    packet = ControlPackets.create(MessageType.PRESENCE_UPDATE,
                                                    self._presence_sequence, 0, peer.user_id, update)
                     try:
                         UdpPacketIO.sendPacket(self._udp, peer.presence_endpoint, packet)

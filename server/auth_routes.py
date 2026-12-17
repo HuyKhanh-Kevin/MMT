@@ -1,11 +1,11 @@
 from common.JsonPayloadCodec import JsonPayloadCodec
 from common.MessageType import MessageType
-from common.payload.login_request import LoginRequest
-from common.payload.login_response import LoginResponse
-from common.payload.logout_request import LogoutRequest
-from common.payload.logout_response import LogoutResponse
-from common.payload.signup_request import SignupRequest
-from common.payload.signup_response import SignupResponse
+from common.payload.LoginRequest import LoginRequest
+from common.payload.LoginResponse import LoginResponse
+from common.payload.LogoutRequest import LogoutRequest
+from common.payload.LogoutResponse import LogoutResponse
+from common.payload.SignupRequest import SignupRequest
+from common.payload.SignupResponse import SignupResponse
 from server.account_exception import AccountException
 
 
